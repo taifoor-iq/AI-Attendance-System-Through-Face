@@ -225,6 +225,76 @@ def _wait_blink(cap, roll_no, timeout=12):
         cv2.imshow("Blink Verification",frame)
         cv2.waitKey(1)
     return blink_confirmed
+def _do_attendance(roll_no, subject_id, student, enrolled, already):
+    if already:
+        return {"success":True,"status":"already_marked","message":f"{roll_no} aaj already mark tha!"}
+
+    model = cv2.face.LBPHFaceRecognizer_create()
+    model.read("faces/trainer.yml")
+    labels = {}
+    with open("faces/labels.txt") as f:
+        for line in f:
+            line=line.strip()
+            if line:
+                k,v=line.split(",")
+                labels[int(k)]=v
+
+    cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+    if not cap.isOpened():
+        return {"success":False,"status":"error","message":"Camera nahi mila!"}
+    try:
+        matched = _scan_face(cap, model, labels, roll_no, timeout=10)
+        if not matched:
+            return {"success":False,"status":"face_mismatch","message":f"{roll_no} face match nahi hua!"}
+        blinked = _wait_blink(cap, roll_no, timeout=10)
+        if not blinked:
+            return {"success":False,"status":"blink_failed","message":f"{roll_no} blink detect nahi hua!"}
+    finally:
+        cap.release()
+        cv2.destroyAllWindows()
+
+    conn = get_db()
+    try:
+        today = date.today().isoformat()
+        conn.execute("INSERT OR IGNORE INTO attendance(student_id,subject_id,date,time) VALUES(?,?,?,?)",
+                     (student["id"],subject_id,today,datetime.now().strftime("%H:%M:%S")))
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"success":True,"status":"marked","name":student["name"],"roll":roll_no,
+            "message":f"{student['name']} ({roll_no}) mark ho gai!"}
+
+@app.route("/api/attendance/single", methods=["POST"])
+def attendance_single():
+    data       = request.json or {}
+    roll_no    = data.get("roll_no","").strip().upper()
+    subject_id = data.get("subject_id")
+    if not roll_no or not subject_id:
+        return jsonify({"success":False,"message":"roll_no aur subject_id required!"}), 400
+    if not os.path.exists("faces/trainer.yml"):
+        return jsonify({"success":False,"status":"error","message":"Pehle model train karo!"})
+
+    conn = get_db()
+    try:
+        student  = conn.execute("SELECT * FROM students WHERE roll_no=?",(roll_no,)).fetchone()
+        if not student:
+            return jsonify({"success":False,"status":"not_found","message":f"{roll_no} nahi mila!"})
+        enrolled = conn.execute("""
+            SELECT 1 FROM enrollments e JOIN students s ON s.id=e.student_id
+            WHERE s.roll_no=? AND e.subject_id=?
+        """,(roll_no,subject_id)).fetchone()
+        if not enrolled:
+            return jsonify({"success":False,"status":"not_enrolled","message":f"{roll_no} enrolled nahi!"})
+        already = conn.execute("""
+            SELECT 1 FROM attendance WHERE student_id=? AND subject_id=? AND date=?
+        """,(student["id"],subject_id,date.today().isoformat())).fetchone()
+        student_dict = dict(student)
+    finally:
+        conn.close()
+
+    result = run_camera_task(lambda: _do_attendance(roll_no, subject_id, student_dict, enrolled, already))
+    return jsonify(result)
 
 # Student Routes
 @app.route("/api/student/register", methods=["POST"])
