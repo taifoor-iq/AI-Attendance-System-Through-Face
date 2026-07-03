@@ -129,6 +129,102 @@ def train_model():
         for k,v in label_map.items():
             f.write(f"{k},{v}\n")
     return jsonify({"success":True,"message":f"Model trained! {len(faces)} images, {len(students)} students."})
+EYE_CASCADE = cv2.CascadeClassifier(
+    cv2.data.haarcascades + "haarcascade_eye.xml"
+)
+
+def _scan_face(cap, model, labels, expected_roll, timeout=10):
+    start = datetime.now()
+    consecutive_matches = 0
+    REQUIRED_MATCHES = 3
+    CONFIDENCE_THRESHOLD = 45
+
+    while (datetime.now()-start).seconds < timeout:
+        ret, frame = cap.read()
+        if not ret: continue
+        gray  = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        gray  = cv2.equalizeHist(gray)
+        faces = CASCADE.detectMultiScale(gray, 1.1, 5)
+        matched_this_frame = False
+
+        for (x,y,w,h) in faces:
+            face_img = cv2.resize(gray[y:y+h,x:x+w],(200,200))
+            lbl, conf = model.predict(face_img)
+            detected  = labels.get(lbl,"Unknown")
+            tl = timeout-(datetime.now()-start).seconds
+
+            if detected == expected_roll and conf < CONFIDENCE_THRESHOLD:
+                consecutive_matches += 1
+                matched_this_frame = True
+                cv2.rectangle(frame,(x,y),(x+w,y+h),(0,255,0),2)
+                cv2.putText(frame,f"Match {consecutive_matches}/{REQUIRED_MATCHES} (conf:{conf:.0f})",(x,y-10),cv2.FONT_HERSHEY_SIMPLEX,0.6,(0,255,0),2)
+                if consecutive_matches >= REQUIRED_MATCHES:
+                    cv2.imshow("Face Scan",frame)
+                    cv2.waitKey(500)
+                    return True
+            else:
+                cv2.rectangle(frame,(x,y),(x+w,y+h),(0,0,255),2)
+                cv2.putText(frame,f"No match (conf:{conf:.0f})",(x,y-10),cv2.FONT_HERSHEY_SIMPLEX,0.6,(0,0,255),2)
+
+        if not matched_this_frame:
+            consecutive_matches = 0
+
+        tl = timeout-(datetime.now()-start).seconds
+        cv2.putText(frame,f"Verifying: {expected_roll} | {tl}s",(10,30),cv2.FONT_HERSHEY_SIMPLEX,0.6,(0,165,255),2)
+        cv2.imshow("Face Scan",frame)
+        cv2.waitKey(1)
+    return False
+
+def _wait_blink(cap, roll_no, timeout=12):
+    start = datetime.now()
+    eyes_open_count   = 0
+    eyes_closed_count = 0
+    blink_confirmed   = False
+    phase = "waiting_open"
+
+    while (datetime.now()-start).seconds < timeout:
+        ret, frame = cap.read()
+        if not ret: continue
+        gray  = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        faces = CASCADE.detectMultiScale(gray, 1.1, 5)
+
+        eye_detected = False
+        for (x,y,w,h) in faces:
+            cv2.rectangle(frame,(x,y),(x+w,y+h),(255,140,0),2)
+            roi  = gray[y:y+int(h*.55), x:x+w]
+            eyes = EYE_CASCADE.detectMultiScale(roi, 1.05, 4, minSize=(15,15), maxSize=(80,80))
+            if len(eyes) >= 2:
+                eye_detected = True
+                break
+
+        if eye_detected:
+            if phase == "waiting_open":
+                eyes_open_count += 1
+                if eyes_open_count >= 4:
+                    phase = "eyes_open"
+                    eyes_open_count = 0
+            elif phase == "eyes_open":
+                eyes_open_count += 1
+                eyes_closed_count = 0
+            elif phase == "eyes_closed":
+                blink_confirmed = True
+                break
+        else:
+            if phase == "eyes_open":
+                eyes_closed_count += 1
+                if eyes_closed_count >= 2:
+                    phase = "eyes_closed"
+            elif phase == "waiting_open":
+                eyes_open_count = 0
+
+        tl = timeout-(datetime.now()-start).seconds
+        status_txt = {"waiting_open":"Aankhein dikhao...", "eyes_open":"Ab blink karo!", "eyes_closed":"Aankhein kholna..."}
+        cv2.putText(frame, status_txt.get(phase, "BLINK karo!"), (10,30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0,165,255), 2)
+        cv2.putText(frame, f"{roll_no} | {tl}s", (10,60), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255,255,255), 2)
+        cv2.putText(frame, "LIVE PERSON VERIFY", (10,90), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0,255,255), 1)
+        cv2.imshow("Blink Verification",frame)
+        cv2.waitKey(1)
+    return blink_confirmed
 
 # Student Routes
 @app.route("/api/student/register", methods=["POST"])
