@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import csv
 from flask import Flask, jsonify, request
 import cv2
 import numpy as np
@@ -295,6 +296,37 @@ def attendance_single():
 
     result = run_camera_task(lambda: _do_attendance(roll_no, subject_id, student_dict, enrolled, already))
     return jsonify(result)
+
+
+@app.route("/api/attendance/report")
+def attendance_report():
+    subject_id = request.args.get("subject_id", type=int)
+    conn = get_db()
+    try:
+        if subject_id:
+            records = conn.execute("""
+                SELECT s.roll_no,s.name,s.course,sub.subject_name,a.date,a.time
+                FROM attendance a JOIN students s ON a.student_id=s.id
+                JOIN subjects sub ON a.subject_id=sub.id WHERE a.subject_id=?
+                ORDER BY a.date DESC,a.time DESC
+            """,(subject_id,)).fetchall()
+        else:
+            records = conn.execute("""
+                SELECT s.roll_no,s.name,s.course,sub.subject_name,a.date,a.time
+                FROM attendance a JOIN students s ON a.student_id=s.id
+                JOIN subjects sub ON a.subject_id=sub.id
+                ORDER BY a.date DESC,a.time DESC
+            """).fetchall()
+    finally:
+        conn.close()
+    data = [dict(r) for r in records]
+    csv_file = f"attendance_report_{date.today().isoformat()}.csv"
+    with open(csv_file,"w",newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["Roll No","Name","Course","Subject","Date","Time"])
+        for r in data:
+            w.writerow([r["roll_no"],r["name"],r["course"],r["subject_name"],r["date"],r["time"]])
+    return jsonify({"success":True,"total":len(data),"csv_saved":csv_file,"records":data})
 
 # Student Routes
 @app.route("/api/student/register", methods=["POST"])
