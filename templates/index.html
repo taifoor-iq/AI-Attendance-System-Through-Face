@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Attendance System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; display: flex; min-height: 100vh; background: #f0f7ff; color: #1e293b; }
+
+  #sidebar {
+    width: 220px; background: #1e3a5f; position: fixed;
+    top: 0; left: 0; bottom: 0; z-index: 100; overflow-y: auto;
+  }
+  .brand {
+    padding: 20px 18px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-icon { width: 36px; height: 36px; background: #3b82f6; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .brand-name { font-size: 15px; font-weight: 700; color: #ffffff; }
+  .brand-sub  { font-size: 10px; color: rgba(255,255,255,0.5); }
+  .nav-label  { font-size: 10px; text-transform: uppercase; letter-spacing:.08em; color: rgba(255,255,255,0.4); padding: 14px 18px 4px; font-weight: 600; }
+  .nav-link   { display: flex; align-items: center; gap: 10px; padding: 9px 18px; color: rgba(255,255,255,0.65); text-decoration: none; font-size: 13px; border-left: 3px solid transparent; cursor: pointer; transition: all .15s; }
+  .nav-link:hover  { color: #ffffff; background: rgba(255,255,255,0.08); }
+  .nav-link.active { color: #7dd3fc; background: rgba(59,130,246,0.2); border-left-color: #3b82f6; font-weight: 600; }
+
+  #main { margin-left: 220px; flex: 1; padding: 28px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .page-sub   { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+.card { background: #ffffff; border: 1px solid #d0e4f7; border-radius: 12px; padding: 22px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .card-title { font-size: 11px; font-weight: 600; margin-bottom: 16px; color: #64748b; text-transform: uppercase; letter-spacing: .05em; }
+  .stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 20px; }
+  .stat-card { background: #ffffff; border: 1px solid #d0e4f7; border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .stat-val  { font-size: 28px; font-weight: 700; color: #2563eb; }
+  .stat-lbl  { font-size: 12px; color: #64748b; margin-top: 4px; }
+  .btn { padding: 9px 20px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: #059669; color: #fff; }
+  .btn-success:hover { background: #047857; }
+  .btn-ghost { background: transparent; border: 1px solid #d0e4f7; color: #64748b; }
+  .btn-ghost:hover { border-color: #2563eb; color: #2563eb; background: #eff6ff; }
+</style>
+</head>
+<body>
+
+<nav id="sidebar">
+  <div class="brand">
+    <div class="brand-icon">👁</div>
+    <div><div class="brand-name">AttendAI</div><div class="brand-sub">Face Recognition</div></div>
+  </div>
+  <div class="nav-label">Main</div>
+  <div class="nav-link active" onclick="showPage('dashboard',this)">Dashboard</div>
+  <div class="nav-label">Management</div>
+  <div class="nav-link" onclick="showPage('students',this)">Students</div>
+  <div class="nav-link" onclick="showPage('subjects',this)">Subjects</div>
+  <div class="nav-link" onclick="showPage('enroll',this)">Enrollment</div>
+  <div class="nav-label">Attendance</div>
+  <div class="nav-link" onclick="showPage('capture',this)">Capture Face</div>
+  <div class="nav-link" onclick="showPage('train',this)">Train Model</div>
+  <div class="nav-link" onclick="showPage('attendance',this)">Take Attendance</div>
+  <div class="nav-label">Reports</div>
+  <div class="nav-link" onclick="showPage('report',this)">View Report</div>
+</nav>
+
+<div class="page active" id="page-dashboard">
+    <div class="page-title">Dashboard</div>
+    <div class="page-sub">System overview</div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-val" id="st-students">—</div><div class="stat-lbl">Students</div></div>
+      <div class="stat-card"><div class="stat-val" id="st-subjects">—</div><div class="stat-lbl">Subjects</div></div>
+      <div class="stat-card"><div class="stat-val" id="st-today">—</div><div class="stat-lbl">Today's Attendance</div></div>
+      <div class="stat-card"><div class="stat-val" id="st-total">—</div><div class="stat-lbl">Total Records</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Quick Actions</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="showPage('students',null)">Register Student</button>
+        <button class="btn btn-ghost" onclick="showPage('capture',null)">Capture Face</button>
+        <button class="btn btn-ghost" onclick="showPage('train',null)">Train Model</button>
+        <button class="btn btn-success" onclick="showPage('attendance',null)">Take Attendance</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if (el) el.classList.add('active');
+}
+</script>
+</body>
+</html>
