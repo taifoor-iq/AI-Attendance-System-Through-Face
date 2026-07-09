@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Attendance System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; display: flex; min-height: 100vh; background: #f0f7ff; color: #1e293b; }
+
+  #sidebar {
+    width: 220px; background: #1e3a5f; position: fixed;
+    top: 0; left: 0; bottom: 0; z-index: 100; overflow-y: auto;
+  }
+  .brand {
+    padding: 20px 18px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-icon { width: 36px; height: 36px; background: #3b82f6; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .brand-name { font-size: 15px; font-weight: 700; color: #ffffff; }
+  .brand-sub  { font-size: 10px; color: rgba(255,255,255,0.5); }
+  .nav-label  { font-size: 10px; text-transform: uppercase; letter-spacing:.08em; color: rgba(255,255,255,0.4); padding: 14px 18px 4px; font-weight: 600; }
+  .nav-link   { display: flex; align-items: center; gap: 10px; padding: 9px 18px; color: rgba(255,255,255,0.65); text-decoration: none; font-size: 13px; border-left: 3px solid transparent; cursor: pointer; transition: all .15s; }
+  .nav-link:hover  { color: #ffffff; background: rgba(255,255,255,0.08); }
+  .nav-link.active { color: #7dd3fc; background: rgba(59,130,246,0.2); border-left-color: #3b82f6; font-weight: 600; }
+
+  #main { margin-left: 220px; flex: 1; padding: 28px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .page-sub   { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+
+  .card { background: #ffffff; border: 1px solid #d0e4f7; border-radius: 12px; padding: 22px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .card-title { font-size: 11px; font-weight: 600; margin-bottom: 16px; color: #64748b; text-transform: uppercase; letter-spacing: .05em; }
+  .stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 20px; }
+  .stat-card { background: #ffffff; border: 1px solid #d0e4f7; border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .stat-val  { font-size: 28px; font-weight: 700; color: #2563eb; }
+  .stat-lbl  { font-size: 12px; color: #64748b; margin-top: 4px; }
+
+  .btn { padding: 9px 20px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: #059669; color: #fff; }
+  .btn-success:hover { background: #047857; }
+  .btn-ghost { background: transparent; border: 1px solid #d0e4f7; color: #64748b; }
+  .btn-ghost:hover { border-color: #2563eb; color: #2563eb; background: #eff6ff; }
+
+  .form-row   { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 180px; }
+  label { font-size: 11px; color: #64748b; font-weight: 600; }
+  input, select { background: #f8fafc; border: 1px solid #d0e4f7; color: #1e293b; padding: 9px 12px; border-radius: 8px; font-size: 13px; outline: none; transition: border-color .15s; }
+  input:focus, select:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #64748b; border-bottom: 1px solid #d0e4f7; background: #f1f5f9; }
+  td { padding: 11px 14px; border-bottom: 1px solid #d0e4f7; }
+  tr:hover td { background: #eff6ff; }
+  .empty { text-align: center; padding: 40px; color: #64748b; font-size: 13px; }
+  code { background: #eff6ff; color: #1d4ed8; padding: 2px 7px; border-radius: 4px; font-size: 12px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge-green  { background: #d1fae5; color: #065f46; }
+
+  .log-box { background: #1e293b; border: 1px solid #d0e4f7; border-radius: 8px; padding: 12px 14px; font-family: Consolas, monospace; font-size: 12px; height: 200px; overflow-y: auto; margin-top: 14px; }
+  .log-ok   { color: #4ade80; }
+  .log-err  { color: #f87171; }
+  .log-info { color: #7dd3fc; }
+  .log-warn { color: #fbbf24; }
+
+  .notice { background: #fefce8; border: 1px solid #fde047; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #854d0e; margin-bottom: 14px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(37,99,235,.3); border-top-color: #2563eb; border-radius: 50%; animation: spin .7s linear infinite; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 600; display: none; z-index: 999; max-width: 320px; border: 1px solid; }
+  #toast.success { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+  #toast.error   { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  #toast.info    { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+</style>
+</head>
+<body>
+
+<nav id="sidebar">
+  <div class="brand">
+    <div class="brand-icon">👁</div>
+    <div><div class="brand-name">AttendAI</div><div class="brand-sub">Face Recognition</div></div>
+  </div>
+  <div class="nav-label">Main</div>
+  <div class="nav-link active" onclick="showPage('dashboard',this)">Dashboard</div>
+  <div class="nav-label">Management</div>
+  <div class="nav-link" onclick="showPage('students',this)">Students</div>
+  <div class="nav-link" onclick="showPage('subjects',this)">Subjects</div>
+  <div class="nav-link" onclick="showPage('enroll',this)">Enrollment</div>
+  <div class="nav-label">Attendance</div>
+  <div class="nav-link" onclick="showPage('capture',this)">Capture Face</div>
+  <div class="nav-link" onclick="showPage('train',this)">Train Model</div>
+  <div class="nav-link" onclick="showPage('attendance',this)">Take Attendance</div>
+  <div class="nav-label">Reports</div>
+  <div class="nav-link" onclick="showPage('report',this)">View Report</div>
+</nav>
+
+<div id="main">
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-title">Dashboard</div>
+    <div class="page-sub">System overview</div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-val" id="st-students">—</div><div class="stat-lbl">Students</div></div>
+      <div class="stat-card"><div class="stat-val" id="st-subjects">—</div><div class="stat-lbl">Subjects</div></div>
+      <div class="stat-card"><div class="stat-val" id="st-today">—</div><div class="stat-lbl">Today's Attendance</div></div>
+      <div class="stat-card"><div class="stat-val" id="st-total">—</div><div class="stat-lbl">Total Records</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Quick Actions</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="showPage('students',null)">Register Student</button>
+        <button class="btn btn-ghost" onclick="showPage('capture',null)">Capture Face</button>
+        <button class="btn btn-ghost" onclick="showPage('train',null)">Train Model</button>
+        <button class="btn btn-success" onclick="showPage('attendance',null)">Take Attendance</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STUDENTS -->
+  <div class="page" id="page-students">
+    <div class="page-title">Students</div>
+    <div class="page-sub">Register and manage students</div>
+    <div class="card">
+      <div class="card-title">Register New Student</div>
+      <div class="form-row">
+        <div class="form-group"><label>Roll No</label><input id="s-roll" placeholder="F2024000001"/></div>
+        <div class="form-group"><label>Full Name</label><input id="s-name" placeholder="Ali Hassan"/></div>
+        <div class="form-group"><label>Course</label><input id="s-course" placeholder="BS Cyber Security"/></div>
+      </div>
+      <button class="btn btn-primary" onclick="registerStudent()">Register Student</button>
+    </div>
+    <div class="card">
+      <div class="card-title">All Students</div>
+      <table><thead><tr><th>Roll No</th><th>Name</th><th>Course</th></tr></thead>
+      <tbody id="students-table"><tr><td colspan="3" class="empty">Loading...</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- SUBJECTS -->
+  <div class="page" id="page-subjects">
+    <div class="page-title">Subjects</div>
+    <div class="page-sub">Add and manage subjects</div>
+    <div class="card">
+      <div class="card-title">Add New Subject</div>
+      <div class="form-row">
+        <div class="form-group"><label>Subject Name</label><input id="sub-name" placeholder="Information Assurance"/></div>
+      </div>
+      <button class="btn btn-primary" onclick="addSubject()">Add Subject</button>
+    </div>
+    <div class="card">
+      <div class="card-title">All Subjects</div>
+      <table><thead><tr><th>ID</th><th>Subject Name</th></tr></thead>
+      <tbody id="subjects-table"><tr><td colspan="2" class="empty">Loading...</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- ENROLLMENT -->
+  <div class="page" id="page-enroll">
+    <div class="page-title">Enrollment</div>
+    <div class="page-sub">Enroll students in subjects</div>
+    <div class="card">
+      <div class="card-title">Enroll Student</div>
+      <div class="form-row">
+        <div class="form-group"><label>Student</label><select id="e-student"><option value="">Select student...</option></select></div>
+        <div class="form-group"><label>Subject</label><select id="e-subject"><option value="">Select subject...</option></select></div>
+      </div>
+      <button class="btn btn-primary" onclick="enrollStudent()">Enroll</button>
+    </div>
+    <div class="card">
+      <div class="card-title">View Enrolled Students</div>
+      <div class="form-row">
+        <div class="form-group"><label>Select Subject</label><select id="e-view-subject" onchange="loadEnrollments()"><option value="">Select subject...</option></select></div>
+      </div>
+      <table><thead><tr><th>Roll No</th><th>Name</th><th>Course</th></tr></thead>
+      <tbody id="enroll-table"><tr><td colspan="3" class="empty">Select a subject above</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- CAPTURE FACE -->
+  <div class="page" id="page-capture">
+    <div class="page-title">Capture Face</div>
+    <div class="page-sub">Capture 30 photos for face recognition</div>
+    <div class="card">
+      <div class="notice">Camera window will open separately — check taskbar!</div>
+      <div class="card-title">Select Student</div>
+      <div class="form-row">
+        <div class="form-group"><label>Student</label><select id="cap-student"><option value="">Select student...</option></select></div>
+      </div>
+      <button class="btn btn-primary" id="btn-capture" onclick="captureface()">Start Capture</button>
+      <div class="log-box" id="cap-log"><div class="log-info">[--:--:--] Select a student and click Start Capture.</div></div>
+    </div>
+  </div>
+
+  <!-- TRAIN MODEL -->
+  <div class="page" id="page-train">
+    <div class="page-title">Train Model</div>
+    <div class="page-sub">Train face recognition model from captured images</div>
+    <div class="card">
+      <p style="font-size:13px;color:#64748b;margin-bottom:16px">Capture all student faces first, then train the model.</p>
+      <button class="btn btn-primary" id="btn-train" onclick="trainModel()">Start Training</button>
+      <div class="log-box" id="train-log"><div class="log-info">[--:--:--] Click Start Training to begin.</div></div>
+    </div>
+  </div>
+
+  <!-- ATTENDANCE -->
+  <div class="page" id="page-attendance">
+    <div class="page-title">Take Attendance</div>
+    <div class="page-sub">Enter roll number — face scan and blink verification will run</div>
+    <div class="card">
+      <div class="notice">Camera window will open separately — check taskbar!</div>
+      <div class="form-row">
+        <div class="form-group"><label>Select Subject</label><select id="att-subject"><option value="">Select subject...</option></select></div>
+        <div class="form-group"><label>Student Roll No</label><input id="att-roll" placeholder="F2024000001" onkeydown="if(event.key==='Enter') markOne()"/></div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-success" id="btn-mark" onclick="markOne()">Scan and Mark</button>
+        <button class="btn btn-ghost" onclick="document.getElementById('att-log').innerHTML=''">Clear Log</button>
+      </div>
+      <div class="log-box" id="att-log"><div class="log-info">[--:--:--] Select subject, enter roll number, press Enter.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Marked Today</div>
+      <div id="marked-list" style="display:flex;flex-wrap:wrap;gap:8px;min-height:36px">
+        <span style="color:#64748b;font-size:12px">No one marked yet...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT -->
+  <div class="page" id="page-report">
+    <div class="page-title">Attendance Report</div>
+    <div class="page-sub">Full attendance records</div>
+    <div class="card">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <select id="rep-subject" style="flex:1;max-width:280px"><option value="">All Subjects</option></select>
+        <button class="btn btn-primary" onclick="loadReport()">Load</button>
+        <button class="btn btn-ghost" onclick="exportCSV()">Export CSV</button>
+      </div>
+    </div>
+    <div class="card">
+      <table><thead><tr><th>Roll No</th><th>Name</th><th>Subject</th><th>Date</th><th>Time</th></tr></thead>
+      <tbody id="report-table"><tr><td colspan="5" class="empty">Click Load to view records</td></tr></tbody></table>
+    </div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+function ts() { return new Date().toLocaleTimeString('en-US',{hour12:false}); }
+function logLine(boxId, msg, cls='') {
+  const box = document.getElementById(boxId);
+  const d = document.createElement('div');
+  d.className = cls ? 'log-'+cls : '';
+  d.textContent = '['+ts()+'] '+msg;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = type; t.style.display = 'block';
+  setTimeout(() => t.style.display='none', 3500);
+}
+async function api(url, method='GET', body=null) {
+  const opts = {method, headers:{'Content-Type':'application/json'}};
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return r.json();
+}
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if (el) el.classList.add('active');
+  if (name==='dashboard')  loadDashboard();
+  if (name==='students')   loadStudents();
+  if (name==='subjects')   loadSubjects();
+  if (name==='enroll')     loadEnrollPage();
+  if (name==='capture')    loadCaptureDropdown();
+  if (name==='attendance') loadAttSubjects();
+  if (name==='report')     loadRepSubjects();
+}
+async function loadDashboard() {
+  const [s, sub, rep] = await Promise.all([api('/api/students'), api('/api/subjects'), api('/api/attendance/report')]);
+  document.getElementById('st-students').textContent = s.students?.length || 0;
+  document.getElementById('st-subjects').textContent = sub.subjects?.length || 0;
+  document.getElementById('st-total').textContent    = rep.total || 0;
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('st-today').textContent = (rep.records||[]).filter(r=>r.date===today).length;
+}
+async function loadStudents() {
+  const d = await api('/api/students');
+  const tb = document.getElementById('students-table');
+  if (!d.students?.length) { tb.innerHTML='<tr><td colspan="3"><div class="empty">No students found.</div></td></tr>'; return; }
+  tb.innerHTML = d.students.map(s=>`<tr><td><code>${s.roll_no}</code></td><td>${s.name}</td><td><span class="badge badge-purple">${s.course}</span></td></tr>`).join('');
+}
+async function registerStudent() {
+  const roll=document.getElementById('s-roll').value.trim();
+  const name=document.getElementById('s-name').value.trim();
+  const course=document.getElementById('s-course').value.trim();
+  if (!roll||!name||!course) { toast('Please fill all fields!','error'); return; }
+  const d = await api('/api/student/register','POST',{roll_no:roll,name,course});
+  toast(d.message, d.success?'success':'error');
+  if (d.success) { document.getElementById('s-roll').value=''; document.getElementById('s-name').value=''; document.getElementById('s-course').value=''; loadStudents(); }
+}
+async function loadSubjects() {
+  const d = await api('/api/subjects');
+  const tb = document.getElementById('subjects-table');
+  if (!d.subjects?.length) { tb.innerHTML='<tr><td colspan="2"><div class="empty">No subjects found.</div></td></tr>'; return; }
+  tb.innerHTML = d.subjects.map(s=>`<tr><td><code>${s.id}</code></td><td>${s.subject_name}</td></tr>`).join('');
+}
+async function addSubject() {
+  const name = document.getElementById('sub-name').value.trim();
+  if (!name) { toast('Please enter subject name!','error'); return; }
+  const d = await api('/api/subject/add','POST',{subject_name:name});
+  toast(d.message, d.success?'success':'error');
+  if (d.success) { document.getElementById('sub-name').value=''; loadSubjects(); }
+}
+async function loadEnrollPage() {
+  const [s,sub] = await Promise.all([api('/api/students'),api('/api/subjects')]);
+  document.getElementById('e-student').innerHTML = '<option value="">Select student...</option>' + (s.students||[]).map(x=>`<option value="${x.roll_no}">${x.roll_no} — ${x.name}</option>`).join('');
+  ['e-subject','e-view-subject'].forEach(id => {
+    document.getElementById(id).innerHTML = '<option value="">Select subject...</option>' + (sub.subjects||[]).map(x=>`<option value="${x.id}">${x.subject_name}</option>`).join('');
+  });
+}
+async function enrollStudent() {
+  const roll=document.getElementById('e-student').value;
+  const sid=document.getElementById('e-subject').value;
+  if (!roll||!sid) { toast('Please select both student and subject!','error'); return; }
+  const d = await api('/api/enroll','POST',{roll_no:roll,subject_id:parseInt(sid)});
+  toast(d.message, d.success?'success':'error');
+  if (d.success) loadEnrollments();
+}
+async function loadEnrollments() {
+  const sid = document.getElementById('e-view-subject').value;
+  if (!sid) return;
+  const d = await api(`/api/enrollments/${sid}`);
+  const tb = document.getElementById('enroll-table');
+  if (!d.students?.length) { tb.innerHTML='<tr><td colspan="3"><div class="empty">No students enrolled.</div></td></tr>'; return; }
+  tb.innerHTML = d.students.map(s=>`<tr><td><code>${s.roll_no}</code></td><td>${s.name}</td><td>${s.course}</td></tr>`).join('');
+}
+async function loadCaptureDropdown() {
+  const d = await api('/api/students');
+  document.getElementById('cap-student').innerHTML = '<option value="">Select student...</option>' + (d.students||[]).map(s=>`<option value="${s.roll_no}">${s.roll_no} — ${s.name}</option>`).join('');
+}
+async function captureface() {
+  const roll = document.getElementById('cap-student').value;
+  if (!roll) { toast('Please select a student!','error'); return; }
+  const btn = document.getElementById('btn-capture');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Camera running...';
+  logLine('cap-log', `${roll} — camera opening, check taskbar!`, 'info');
+  const d = await api(`/api/face/capture/${roll}`);
+  logLine('cap-log', d.message, d.success?'ok':'err');
+  toast(d.message, d.success?'success':'error');
+  btn.disabled = false; btn.innerHTML = 'Start Capture';
+}
+async function trainModel() {
+  const btn = document.getElementById('btn-train');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Training...';
+  logLine('train-log', 'Model training started...', 'info');
+  const d = await api('/api/face/train');
+  logLine('train-log', d.message, d.success?'ok':'err');
+  toast(d.message, d.success?'success':'error');
+  btn.disabled = false; btn.innerHTML = 'Start Training';
+}
+async function loadAttSubjects() {
+  const d = await api('/api/subjects');
+  document.getElementById('att-subject').innerHTML = '<option value="">Select subject...</option>' + (d.subjects||[]).map(s=>`<option value="${s.id}">${s.subject_name}</option>`).join('');
+}
+async function markOne() {
+  const sid  = document.getElementById('att-subject').value;
+  const roll = document.getElementById('att-roll').value.trim().toUpperCase();
+  if (!sid)  { toast('Please select a subject!','error'); return; }
+  if (!roll) { toast('Please enter roll number!','error'); return; }
+  const btn = document.getElementById('btn-mark');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Scanning...';
+  logLine('att-log', `${roll} — camera opening, show your face...`, 'info');
+  document.getElementById('att-roll').value = '';
+  const d = await api('/api/attendance/single','POST',{roll_no:roll,subject_id:parseInt(sid)});
+  btn.disabled = false; btn.innerHTML = 'Scan and Mark';
+  const statusMap = {
+    'marked':        ['ok',  `${d.name} (${roll}) — marked successfully!`],
+    'already_marked':['warn',`${roll} — already marked today!`],
+    'not_found':     ['err', `${roll} — student not found!`],
+    'not_enrolled':  ['err', `${roll} — not enrolled in this subject!`],
+    'face_mismatch': ['err', `${roll} — face did not match!`],
+    'blink_failed':  ['err', `${roll} — blink not detected!`],
+  };
+  const [cls, msg] = statusMap[d.status] || ['err', `Error: ${d.message}`];
+  logLine('att-log', msg, cls);
+  toast(msg, d.status==='marked'?'success': d.status==='already_marked'?'info':'error');
+  if (d.status==='marked') addMarkedBadge(roll, d.name);
+}
+function addMarkedBadge(roll, name) {
+  const list = document.getElementById('marked-list');
+  if (list.querySelector('span[style]')) list.innerHTML='';
+  const b = document.createElement('span');
+  b.className='badge badge-green'; b.textContent=`${roll} — ${name}`;
+  list.appendChild(b);
+}
+async function loadRepSubjects() {
+  const d = await api('/api/subjects');
+  document.getElementById('rep-subject').innerHTML = '<option value="">All Subjects</option>' + (d.subjects||[]).map(s=>`<option value="${s.id}">${s.subject_name}</option>`).join('');
+  loadReport();
+}
+async function loadReport() {
+  const sid = document.getElementById('rep-subject').value;
+  const url = sid ? `/api/attendance/report?subject_id=${sid}` : '/api/attendance/report';
+  const d   = await api(url);
+  const tb  = document.getElementById('report-table');
+  if (!d.records?.length) { tb.innerHTML='<tr><td colspan="5"><div class="empty">No records found.</div></td></tr>'; return; }
+  tb.innerHTML = d.records.map(r=>`<tr><td><code>${r.roll_no}</code></td><td>${r.name}</td><td><span class="badge badge-purple">${r.subject_name}</span></td><td>${r.date}</td><td style="color:#64748b">${r.time}</td></tr>`).join('');
+}
+function exportCSV() {
+  const sid = document.getElementById('rep-subject').value;
+  window.open(sid ? `/api/attendance/report?subject_id=${sid}` : '/api/attendance/report');
+  toast('Exporting CSV...','info');
+}
+loadDashboard();
+</script>
+</body>
+</html>
