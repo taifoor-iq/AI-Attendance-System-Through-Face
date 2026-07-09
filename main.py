@@ -1,7 +1,7 @@
 import os
 import sqlite3
 import csv
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request , render_template
 import cv2
 import numpy as np
 import threading
@@ -419,7 +419,7 @@ def list_enrollments(subject_id):
 
 @app.route("/")
 def home():
-    return "AI Attendance System - Backend Running"
+    return render_template("index.html")
 
 if __name__ == "__main__":
     print("Server running on http://127.0.0.1:5000")
